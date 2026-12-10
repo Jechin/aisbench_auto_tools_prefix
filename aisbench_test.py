@@ -16,6 +16,13 @@ logging.getLogger().setLevel(logging.INFO)
 def parse_arguments():
     parser = argparse.ArgumentParser()
     parser.add_argument('--input_len', type=int, default=3500, help="input token length")
+    parser.add_argument("--input_len_mode", choices=("body", "rendered"), default="body",
+                        help="count body tokens or the complete rendered chat prompt")
+    parser.add_argument("--chat_tokenizer_mode", choices=("hf", "deepseek_v4"), default="hf",
+                        help="offline chat renderer used in rendered mode")
+    parser.add_argument("--max_model_len", type=int, help="deployment context limit in rendered mode")
+    parser.add_argument("--generate_dataset_only", action="store_true",
+                        help="generate the dataset and exit before starting AISBench")
     parser.add_argument("--output_len", type=str, default="1500", help="output token length")
     parser.add_argument("--data_num", type=int, default=8192, help="dataset number")
     parser.add_argument("--concurrency", type=str, default="2048", help="max concurrency")
@@ -23,7 +30,9 @@ def parse_arguments():
     parser.add_argument("--test_type", type=str, default="stream", help="text or stream")
     parser.add_argument("--dataset", type=str, default="none", help="dataset path")
     parser.add_argument("--repeat", type=int, default=1, help="number of test repeat times")
-    parser.add_argument("--enable_think", action='store_true', default=False, help="enable thinking for ds v3.1")
+    thinking = parser.add_mutually_exclusive_group()
+    thinking.add_argument("--enable_think", action="store_true", help="enable thinking")
+    thinking.add_argument("--disable_think", action="store_true", help="explicitly disable thinking")
     parser.add_argument("--test_accuracy", action='store_true', default=False, help="test accuracy")
     parser.add_argument("--npu_num", type=int, default=1, help="npu numbers")
     parser.add_argument("--dataset_type", type=str, default="normal", help="normal or prefix_cache")
@@ -163,8 +172,8 @@ def modify_aisbench_api(concurrency, output_len, request_rate_param=None):
             generation_kwargs = "temperature=0.6,\n\t\t\ttop_p = 0.95"
         else:
             generation_kwargs = "temperature=0,\n\t\t\tignore_eos=True"
-        if enable_think:
-            generation_kwargs = generation_kwargs + ",\n\t\t\tchat_template_kwargs={\"enable_thinking\": True}"
+        if chat_template_kwargs:
+            generation_kwargs += f",\n\t\t\tchat_template_kwargs={chat_template_kwargs!r}"
         tt = re.sub("generation_kwargs_for_replace", generation_kwargs.expandtabs(4), tt)
         print(tt, end='')
         file_temp.write(tt)
@@ -342,7 +351,9 @@ if __name__ == '__main__':
     test_type = args.test_type
     dataset_path_input = args.dataset
     test_times = args.repeat
-    enable_think = args.enable_think
+    chat_template_kwargs = {}
+    if args.enable_think or args.disable_think:
+        chat_template_kwargs["enable_thinking"] = args.enable_think
     test_accuracy = args.test_accuracy
     npu_num = args.npu_num
     prefix_num = args.prefix_num
@@ -403,7 +414,7 @@ if __name__ == '__main__':
     logging.info(f"request rate: {request_rate}")
     logging.info(f"test type: {test_type}")
     logging.info(f"test_times: {test_times}")
-    logging.info(f"v3.1 enable_think: {enable_think}")
+    logging.info("Chat template options: %s", chat_template_kwargs)
     logging.info(f"accuracy test: {test_accuracy}")
     logging.info(f"npu numbers: {npu_num}")
     logging.info(f"prefix numbers: {prefix_num}")
@@ -428,7 +439,21 @@ if __name__ == '__main__':
         api_test_type = "VLLMCustomAPIChatStream"
         api_test_abbr = "vllm-api-stream-chat"
 
-    if dataset_path_input == "none":
+    if args.input_len_mode == "rendered":
+        if dataset_path_input != "none":
+            raise ValueError("rendered mode requires generating a dataset without --dataset")
+        from rendered_dataset import create_rendered_dataset
+
+        src_file_prefix, src_file_data = create_rendered_dataset(
+            MODEL_PATH, DATASET_PATH, input_len, data_num,
+            tokenizer_mode=args.chat_tokenizer_mode, chat_kwargs=chat_template_kwargs,
+            output_len=int(output_len), max_model_len=args.max_model_len,
+            prefix_cache=dataset_type == "prefix_cache", dp=dp, repeat_rate=repeat_rate,
+            seed=seed, prefix_num=prefix_num, length_mean=length_mean, length_std=length_std,
+            length_min=length_min, length_max=length_max,
+        )
+        logging.info("Rendered dataset: %s", src_file_data)
+    elif dataset_path_input == "none":
         src_file_prefix,src_file_data = create_gsm8k_dataset(dataset_type, input_len, data_num, MODEL_PATH, DATASET_PATH, prefix_num, repeat_rate, seed,
                                                               length_mean, length_std, length_min, length_max)
     else:
@@ -438,6 +463,12 @@ if __name__ == '__main__':
             sys.exit(1)
         src_file_data = dataset_path_input
         src_file_prefix = ""
+
+    if args.generate_dataset_only:
+        logging.info("Dataset: %s", src_file_data)
+        if src_file_prefix:
+            logging.info("Prefix dataset: %s", src_file_prefix)
+        sys.exit(0)
 
     dst_dir = os.path.join(WORK_PATH, "ais_bench/datasets/gsm8k")
 

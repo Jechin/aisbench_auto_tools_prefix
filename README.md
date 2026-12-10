@@ -297,3 +297,17 @@ b. 发送curl命令
 curl -s http://{ip_address}:{port}/metrics | grep prefix
 ```
 正常情况返回vllm:prefix_cache_queries和vllm:prefix_cache_hits信息
+
+### 按完整 Chat prompt 生成指定长度
+
+默认 `--input_len_mode body` 按正文计数。`--input_len_mode rendered` 在本地用与部署一致的 chat tokenizer 渲染，逐条校验完整 prompt 长度。生成过程只读取 tokenizer 文件，可在推理服务启动前完成。
+
+```bash
+python3 aisbench_test.py --input_len_mode rendered --chat_tokenizer_mode deepseek_v4 \
+  --max_model_len 4096 --input_len 4095 --output_len 1 --data_num 12 --generate_dataset_only
+```
+
+- `--chat_tokenizer_mode hf` 使用 tokenizer 自带的 Chat 模板。DeepSeek V4 使用 `deepseek_v4`，该模式需要安装与部署渲染行为一致的 vLLM。
+- `--enable_think` 和 `--disable_think` 会同时应用于离线渲染和实际 Chat 请求。省略时使用模型默认行为。
+- `--max_model_len` 填写目标服务实际配置的上限。生成前会校验最大采样输入长度加请求输出长度。要卡满上下文，令 `input_len = max_model_len - output_len`。
+- `prefix_cache` 的重复率按扣除模板开销后的正文预算计算。校准时保留共享前缀文本。生成结果写入数据目录下独立的 `GSM8K-rendered-*` 子目录，避免复用其他渲染配置的数据。
