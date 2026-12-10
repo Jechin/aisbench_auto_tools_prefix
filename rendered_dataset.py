@@ -27,22 +27,26 @@ def resolve_chat_tokenizer_mode(model_path, tokenizer_mode):
 
     with config_path.open(encoding="utf-8") as config_file:
         config = json.load(config_file)
-    if config.get("model_type") == "deepseek_v4":
-        return "deepseek_v4"
+    model_type = config.get("model_type")
+    if model_type in ("deepseek_v4", "deepseek_v41"):
+        return model_type
     return "hf"
 
 
 def load_chat_tokenizer(model_path, tokenizer_mode):
     tokenizer_mode = resolve_chat_tokenizer_mode(model_path, tokenizer_mode)
     logging.info("Offline chat tokenizer mode: %s", tokenizer_mode)
-    if tokenizer_mode == "deepseek_v4":
+    if tokenizer_mode in ("deepseek_v4", "deepseek_v41"):
         try:
-            from vllm.tokenizers.deepseek_v4 import DeepseekV4Tokenizer
+            if tokenizer_mode == "deepseek_v4":
+                from vllm.tokenizers.deepseek_v4 import DeepseekV4Tokenizer as tokenizer_cls
+            else:
+                from vllm.tokenizers.deepseek_v41 import DeepseekV41Tokenizer as tokenizer_cls
         except ImportError as error:
             raise RuntimeError(
-                "deepseek_v4 requires a vLLM build with the DeepSeek V4 tokenizer"
+                f"{tokenizer_mode} requires a vLLM build with its dedicated tokenizer"
             ) from error
-        return DeepseekV4Tokenizer.from_pretrained(model_path, local_files_only=True)
+        return tokenizer_cls.from_pretrained(model_path, local_files_only=True)
     tokenizer = AutoTokenizer.from_pretrained(model_path, local_files_only=True)
     if not tokenizer.chat_template:
         raise ValueError("Tokenizer has no chat template. Select the deployment's chat tokenizer mode.")
