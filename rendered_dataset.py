@@ -1,5 +1,7 @@
 """Generate GSM8K prompts with an exact offline chat token budget."""
 
+import json
+import logging
 import random
 import tempfile
 from pathlib import Path
@@ -15,7 +17,24 @@ from generate_dataset import (
 )
 
 
+def resolve_chat_tokenizer_mode(model_path, tokenizer_mode):
+    if tokenizer_mode != "auto":
+        return tokenizer_mode
+
+    config_path = Path(model_path) / "config.json"
+    if not config_path.is_file():
+        return "hf"
+
+    with config_path.open(encoding="utf-8") as config_file:
+        config = json.load(config_file)
+    if config.get("model_type") == "deepseek_v4":
+        return "deepseek_v4"
+    return "hf"
+
+
 def load_chat_tokenizer(model_path, tokenizer_mode):
+    tokenizer_mode = resolve_chat_tokenizer_mode(model_path, tokenizer_mode)
+    logging.info("Offline chat tokenizer mode: %s", tokenizer_mode)
     if tokenizer_mode == "deepseek_v4":
         try:
             from vllm.tokenizers.deepseek_v4 import DeepseekV4Tokenizer

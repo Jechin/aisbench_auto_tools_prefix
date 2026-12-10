@@ -18,8 +18,8 @@ def parse_arguments():
     parser.add_argument('--input_len', type=int, default=3500, help="input token length")
     parser.add_argument("--input_len_mode", choices=("body", "rendered"), default="body",
                         help="count body tokens or the complete rendered chat prompt")
-    parser.add_argument("--chat_tokenizer_mode", choices=("hf", "deepseek_v4"), default="hf",
-                        help="offline chat renderer used in rendered mode")
+    parser.add_argument("--chat_tokenizer_mode", choices=("auto", "hf", "deepseek_v4"), default="auto",
+                        help="offline chat renderer (auto detects it from MODEL_PATH/config.json)")
     parser.add_argument("--generate_dataset_only", action="store_true",
                         help="generate the dataset and exit before starting AISBench")
     parser.add_argument("--output_len", type=str, default="1500", help="output token length")

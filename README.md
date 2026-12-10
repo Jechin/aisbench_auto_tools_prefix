@@ -303,11 +303,11 @@ curl -s http://{ip_address}:{port}/metrics | grep prefix
 默认 `--input_len_mode body` 按正文计数。`--input_len_mode rendered` 在本地用与部署一致的 chat tokenizer 渲染，逐条校验完整 prompt 长度。生成过程只读取 tokenizer 文件，可在推理服务启动前完成。
 
 ```bash
-python3 aisbench_test.py --input_len_mode rendered --chat_tokenizer_mode deepseek_v4 \
+python3 aisbench_test.py --input_len_mode rendered \
   --input_len 4095 --data_num 12 --generate_dataset_only
 ```
 
-- `--chat_tokenizer_mode hf` 使用 tokenizer 自带的 Chat 模板。DeepSeek V4 使用 `deepseek_v4`，该模式需要安装与部署渲染行为一致的 vLLM。
+- 离线渲染默认读取 `MODEL_PATH/config.json`。当 `model_type` 为 `deepseek_v4` 时使用 vLLM 的 V4 专用渲染，其余模型（如 GLM、Qwen）使用 tokenizer 自带的 Chat 模板。若服务采用特殊配置，可用 `--chat_tokenizer_mode hf` 或 `--chat_tokenizer_mode deepseek_v4` 显式覆盖。V4 专用渲染需要与部署行为一致的 vLLM。
 - `--enable_think` 和 `--disable_think` 会同时应用于离线渲染和实际 Chat 请求。省略时使用模型默认行为。
 - 要压测满上下文，按目标服务实际配置的 `--max-model-len` 和计划请求的输出长度设置 `--input_len`。例如上下文上限为 4096、请求输出 1 token 时，生成 4095 token 的输入。
 - `prefix_cache` 的重复率按扣除模板开销后的正文预算计算。校准时保留共享前缀文本。生成结果写入数据目录下独立的 `GSM8K-rendered-*` 子目录，避免复用其他渲染配置的数据。
