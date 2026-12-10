@@ -304,10 +304,10 @@ curl -s http://{ip_address}:{port}/metrics | grep prefix
 
 ```bash
 python3 aisbench_test.py --input_len_mode rendered --chat_tokenizer_mode deepseek_v4 \
-  --max_model_len 4096 --input_len 4095 --output_len 1 --data_num 12 --generate_dataset_only
+  --input_len 4095 --data_num 12 --generate_dataset_only
 ```
 
 - `--chat_tokenizer_mode hf` 使用 tokenizer 自带的 Chat 模板。DeepSeek V4 使用 `deepseek_v4`，该模式需要安装与部署渲染行为一致的 vLLM。
 - `--enable_think` 和 `--disable_think` 会同时应用于离线渲染和实际 Chat 请求。省略时使用模型默认行为。
-- `--max_model_len` 填写目标服务实际配置的上限。生成前会校验最大采样输入长度加请求输出长度。要卡满上下文，令 `input_len = max_model_len - output_len`。
+- 要压测满上下文，按目标服务实际配置的 `--max-model-len` 和计划请求的输出长度设置 `--input_len`。例如上下文上限为 4096、请求输出 1 token 时，生成 4095 token 的输入。
 - `prefix_cache` 的重复率按扣除模板开销后的正文预算计算。校准时保留共享前缀文本。生成结果写入数据目录下独立的 `GSM8K-rendered-*` 子目录，避免复用其他渲染配置的数据。

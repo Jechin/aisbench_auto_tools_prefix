@@ -20,7 +20,6 @@ def parse_arguments():
                         help="count body tokens or the complete rendered chat prompt")
     parser.add_argument("--chat_tokenizer_mode", choices=("hf", "deepseek_v4"), default="hf",
                         help="offline chat renderer used in rendered mode")
-    parser.add_argument("--max_model_len", type=int, help="deployment context limit in rendered mode")
     parser.add_argument("--generate_dataset_only", action="store_true",
                         help="generate the dataset and exit before starting AISBench")
     parser.add_argument("--output_len", type=str, default="1500", help="output token length")
@@ -447,7 +446,6 @@ if __name__ == '__main__':
         src_file_prefix, src_file_data = create_rendered_dataset(
             MODEL_PATH, DATASET_PATH, input_len, data_num,
             tokenizer_mode=args.chat_tokenizer_mode, chat_kwargs=chat_template_kwargs,
-            output_len=int(output_len), max_model_len=args.max_model_len,
             prefix_cache=dataset_type == "prefix_cache", dp=dp, repeat_rate=repeat_rate,
             seed=seed, prefix_num=prefix_num, length_mean=length_mean, length_std=length_std,
             length_min=length_min, length_max=length_max,

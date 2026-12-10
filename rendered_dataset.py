@@ -76,22 +76,17 @@ def fit_chat_prompt(tokenizer, suffix, target, chat_kwargs, prefix=""):
 
 def create_rendered_dataset(
     model_path, save_path, input_len, number, *,
-    tokenizer_mode, chat_kwargs, output_len, max_model_len=None,
+    tokenizer_mode, chat_kwargs,
     prefix_cache=False, dp=1, repeat_rate=0, seed=1, prefix_num=1,
     length_mean=None, length_std=None, length_min=None, length_max=None,
 ):
-    if min(input_len, number, output_len, dp, prefix_num) < 1:
-        raise ValueError("Input length, output length and dataset counts must be positive.")
+    if min(input_len, number, dp, prefix_num) < 1:
+        raise ValueError("Input length and dataset counts must be positive.")
     rng = random.Random(seed)
     targets = [
         sample_target_length(rng, input_len, length_mean, length_std, length_min, length_max)
         for _ in range(number)
     ]
-    if max_model_len is not None and max(targets) + output_len > max_model_len:
-        raise ValueError(
-            f"Maximum sampled input ({max(targets)}) plus requested output ({output_len}) "
-            f"exceeds max_model_len ({max_model_len})."
-        )
 
     tokenizer = load_chat_tokenizer(model_path, tokenizer_mode)
     overhead = count_chat_tokens(tokenizer, "", chat_kwargs)
